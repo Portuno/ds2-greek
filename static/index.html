@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AgroDS2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            olive: { DEFAULT: '#1B4332', soft: '#2D6A4F', mist: '#40916C' },
+            sand: '#F8F9FA',
+            clay: '#D8A48F',
+            leaf: '#95D5B2',
+          },
+          fontFamily: {
+            display: ['"Fraunces"', 'Georgia', 'serif'],
+            sans: ['"Source Sans 3"', 'Segoe UI', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.4/marked.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0"></script>
+  <style>
+    :root { color-scheme: light; }
+    html, body { height: 100%; }
+    body {
+      overflow: hidden;
+      background:
+        radial-gradient(900px 360px at 8% -8%, rgba(149, 213, 178, 0.28), transparent 55%),
+        radial-gradient(700px 280px at 100% 0%, rgba(216, 164, 143, 0.18), transparent 50%),
+        #F8F9FA;
+    }
+    .app-shell {
+      height: 100dvh; height: 100svh;
+      display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+    }
+    @media (min-width: 1024px) { .app-shell { grid-template-rows: auto auto minmax(0, 1fr); } }
+    .card { background: #fff; border: 1px solid rgba(27,67,50,.08); box-shadow: 0 4px 16px rgba(27,67,50,.05); }
+    .chat-scroll { overflow-y: auto; overscroll-behavior: contain; }
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: #c5d5cc; border-radius: 999px; }
+    .msg-user { background: #1B4332; color: #fff; }
+    .msg-bot { background: #F3F7F4; color: #1B4332; }
+    .msg-bot p { margin: .25rem 0; }
+    .msg-bot ul { margin: .25rem 0; padding-left: 1rem; }
+    .msg-bot table { font-size: 11px; width: 100%; }
+    .msg-bot code { background: #e7efe9; padding: .05rem .25rem; border-radius: .25rem; }
+    .badge-live { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+    .panel { display: none; min-height: 0; }
+    .panel.active { display: flex; }
+    @media (min-width: 1024px) {
+      #panel-copilot, #panel-analytics, #panel-simulator { display: flex !important; }
+      .desktop-right { display: grid !important; }
+      .mobile-nav { display: none !important; }
+    }
+    .desktop-right { display: contents; }
+    @media (min-width: 1024px) {
+      .desktop-right { display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0; }
+    }
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(27,67,50,.35); z-index: 40;
+      opacity: 0; pointer-events: none; transition: opacity .18s ease;
+    }
+    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+    .action-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+      transform: translateY(110%); transition: transform .2s ease;
+      max-height: min(70dvh, 520px);
+    }
+    .action-sheet.open { transform: translateY(0); }
+    @media (min-width: 640px) {
+      .action-sheet {
+        left: auto; right: 1rem; bottom: auto; top: 3.75rem;
+        width: min(360px, calc(100vw - 2rem)); max-height: min(70dvh, 480px);
+        transform: translateY(-8px) scale(.98); opacity: 0; pointer-events: none; border-radius: 1rem;
+      }
+      .action-sheet.open { transform: none; opacity: 1; pointer-events: auto; }
+    }
+    .lang-btn.active { background: #1B4332; color: #fff; }
+  </style>
+</head>
+<body class="font-sans text-olive antialiased">
+  <div class="app-shell max-w-[1600px] mx-auto w-full">
+    <header class="px-3 sm:px-4 pt-2 pb-1.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-olive text-white flex items-center justify-center shrink-0">
+          <i data-lucide="sprout" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display text-base sm:text-lg font-bold leading-tight truncate">AgroDS2</h1>
+          <p class="text-[10px] sm:text-xs text-olive/60 truncate" data-i18n="subtitle">UTH / CROWN · Greek pilot</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="inline-flex rounded-lg border border-olive/15 bg-white p-0.5" role="group" aria-label="Language">
+          <button type="button" data-lang="en" class="lang-btn active px-2 py-1 text-[11px] font-bold rounded-md">EN</button>
+          <button type="button" data-lang="el" class="lang-btn px-2 py-1 text-[11px] font-bold rounded-md">ΕΛ</button>
+        </div>
+        <div id="statusBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[10px] sm:text-xs px-2 py-1 rounded-full bg-white border border-olive/10 max-w-[28vw] truncate">
+          <span class="h-2 w-2 rounded-full bg-amber-500 badge-live shrink-0"></span>
+          <span class="truncate">…</span>
+        </div>
+        <button id="actionsBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-olive text-white px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold hover:bg-olive-soft">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+          <span data-i18n="actions">Actions</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="px-3 sm:px-4 pb-1.5 shrink-0">
+      <div class="card rounded-xl px-1.5 sm:px-2 py-1.5 grid grid-cols-5 gap-0.5 sm:gap-1">
+        <div class="text-center px-0.5 py-1">
+          <div class="text-[9px] sm:text-[10px] uppercase tracking-wide text-olive/55 leading-none" data-i18n="kpiFields">Fields</div>
+          <div id="kpiFields" class="font-display text-sm sm:text-base font-bold mt-0.5 leading-tight">—</div>
+        </div>
+        <div class="text-center px-0.5 py-1 border-l border-olive/8">
+          <div class="text-[9px] sm:text-[10px] uppercase tracking-wide text-olive/55 leading-none" data-i18n="kpiYield">Yield</div>
+          <div id="kpiYield" class="font-display text-sm sm:text-base font-bold mt-0.5 leading-tight">—</div>
+          <div id="kpiYieldHa" class="text-[9px] text-olive/50 leading-none"></div>
+        </div>
+        <div class="text-center px-0.5 py-1 border-l border-olive/8">
+          <div class="text-[9px] sm:text-[10px] uppercase tracking-wide text-olive/55 leading-none" data-i18n="kpiWater">Water</div>
+          <div id="kpiWater" class="font-display text-sm sm:text-base font-bold mt-0.5 leading-tight">—</div>
+        </div>
+        <div class="text-center px-0.5 py-1 border-l border-olive/8">
+          <div class="text-[9px] sm:text-[10px] uppercase tracking-wide text-olive/55 leading-none" data-i18n="kpiSaveM3">Save m³</div>
+          <div id="kpiSaveM3" class="font-display text-sm sm:text-base font-bold mt-0.5 leading-tight">—</div>
+        </div>
+        <div class="text-center px-0.5 py-1 border-l border-olive/8">
+          <div class="text-[9px] sm:text-[10px] uppercase tracking-wide text-olive/55 leading-none" data-i18n="kpiSaveEur">Save €</div>
+          <div id="kpiSaveEur" class="font-display text-sm sm:text-base font-bold mt-0.5 leading-tight">—</div>
+        </div>
+      </div>
+    </section>
+
+    <main class="px-3 sm:px-4 pb-2 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3">
+      <section id="panel-copilot" class="panel active lg:col-span-5 card rounded-xl flex-col min-h-0 overflow-hidden">
+        <div class="px-3 py-2 border-b border-olive/10 flex items-center justify-between gap-2 shrink-0">
+          <h2 class="font-display text-sm font-semibold flex items-center gap-1.5">
+            <i data-lucide="bot" class="w-4 h-4 text-olive-soft"></i>
+            <span data-i18n="copilot">Copilot</span>
+          </h2>
+          <div id="quickPills" class="flex items-center gap-1 shrink-0"></div>
+        </div>
+        <div id="chatLog" class="flex-1 min-h-0 chat-scroll px-3 py-2 space-y-2 text-[13px]"></div>
+        <form id="chatForm" class="p-2 border-t border-olive/10 flex gap-1.5 shrink-0">
+          <input id="chatInput" type="text" autocomplete="off" enterkeyhint="send" data-i18n-placeholder="chatPlaceholder"
+            placeholder="Ask in English…"
+            class="flex-1 min-w-0 rounded-lg border border-olive/15 bg-sand px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-olive-mist" />
+          <button type="submit" class="rounded-lg bg-olive text-white px-3 py-2 text-sm font-semibold hover:bg-olive-soft shrink-0" data-i18n-aria="send" aria-label="Send">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </section>
+
+      <div class="desktop-right lg:col-span-7 gap-2 sm:gap-3">
+        <section id="panel-analytics" class="panel card rounded-xl flex-col min-h-0 overflow-hidden p-2.5 sm:p-3">
+          <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
+            <h2 class="font-display text-sm font-semibold" data-i18n="analytics">Analytics</h2>
+            <div class="flex gap-1.5">
+              <select id="fieldSelect" class="rounded-md border border-olive/15 bg-sand px-2 py-1 text-[11px] sm:text-xs max-w-[38vw] sm:max-w-[160px]"></select>
+              <select id="yearSelect" class="rounded-md border border-olive/15 bg-sand px-2 py-1 text-[11px] sm:text-xs"></select>
+            </div>
+          </div>
+          <div class="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="bg-sand/80 rounded-lg p-1.5 min-h-0 relative h-full"><canvas id="yieldIrrChart"></canvas></div>
+            <div class="bg-sand/80 rounded-lg p-1.5 min-h-0 relative h-full"><canvas id="sensorChart"></canvas></div>
+          </div>
+        </section>
+
+        <section id="panel-simulator" class="panel card rounded-xl flex-col overflow-hidden p-2.5 sm:p-3 shrink-0">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h2 class="font-display text-sm font-semibold" data-i18n="simulator">Simulator</h2>
+            <button id="simBtn" type="button" class="rounded-md bg-olive text-white px-2.5 py-1 text-[11px] sm:text-xs font-semibold hover:bg-olive-soft" data-i18n="copy">Copy</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+            <div class="sm:col-span-5 space-y-1.5">
+              <label class="block text-[11px]">
+                <div class="flex justify-between"><span data-i18n="cutIrrigation">Cut irrigation</span><span id="redLabel" class="font-semibold">20%</span></div>
+                <input id="redSlider" type="range" min="10" max="30" step="1" value="20" class="w-full accent-olive h-1.5" />
+              </label>
+              <label class="block text-[11px]">
+                <div class="flex justify-between"><span>€/m³</span><span id="costLabel" class="font-semibold">0.18</span></div>
+                <input id="costSlider" type="range" min="0.05" max="0.50" step="0.01" value="0.18" class="w-full accent-olive h-1.5" />
+              </label>
+            </div>
+            <div class="sm:col-span-7 grid grid-cols-3 gap-1.5">
+              <div class="rounded-lg bg-sand px-2 py-1.5 text-center">
+                <div class="text-[9px] uppercase text-olive/55" data-i18n="simWater">Water</div>
+                <div id="simWater" class="font-display text-sm font-bold">—</div>
+              </div>
+              <div class="rounded-lg bg-sand px-2 py-1.5 text-center">
+                <div class="text-[9px] uppercase text-olive/55">€</div>
+                <div id="simEur" class="font-display text-sm font-bold">—</div>
+              </div>
+              <div class="rounded-lg bg-sand px-2 py-1.5 text-center">
+                <div class="text-[9px] uppercase text-olive/55" data-i18n="simYield">Yield Δ</div>
+                <div id="simYield" class="font-display text-sm font-bold">—</div>
+              </div>
+            </div>
+          </div>
+          <p id="simNote" class="text-[10px] text-olive/45 mt-1.5 line-clamp-1"></p>
+        </section>
+      </div>
+    </main>
+
+    <nav class="mobile-nav border-t border-olive/10 bg-white/95 backdrop-blur px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1 grid grid-cols-3 gap-1 shrink-0">
+      <button type="button" data-tab="copilot" class="tab-btn active flex flex-col items-center gap-0.5 py-1.5 rounded-lg text-[10px] font-semibold text-olive">
+        <i data-lucide="bot" class="w-4 h-4"></i><span data-i18n="tabCopilot">Copilot</span>
+      </button>
+      <button type="button" data-tab="analytics" class="tab-btn flex flex-col items-center gap-0.5 py-1.5 rounded-lg text-[10px] font-medium text-olive/55">
+        <i data-lucide="chart-column" class="w-4 h-4"></i><span data-i18n="tabAnalytics">Analytics</span>
+      </button>
+      <button type="button" data-tab="simulator" class="tab-btn flex flex-col items-center gap-0.5 py-1.5 rounded-lg text-[10px] font-medium text-olive/55">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span data-i18n="tabSimulator">Simulator</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="sheetBackdrop" class="sheet-backdrop"></div>
+  <div id="actionSheet" class="action-sheet card rounded-t-2xl sm:rounded-xl overflow-hidden flex flex-col">
+    <div class="px-4 py-3 border-b border-olive/10 flex items-center justify-between shrink-0">
+      <div>
+        <h3 class="font-display font-semibold text-sm" data-i18n="quickActions">Quick actions</h3>
+        <p class="text-[11px] text-olive/55" data-i18n="quickActionsSub">Demo prompts</p>
+      </div>
+      <button id="closeSheet" type="button" class="p-1.5 rounded-md hover:bg-sand" data-i18n-aria="close" aria-label="Close">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="actionsList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+    <div class="p-2 border-t border-olive/10 grid grid-cols-2 gap-1.5 shrink-0">
+      <button type="button" id="refreshDataBtn" class="rounded-lg border border-olive/15 bg-sand px-3 py-2 text-xs font-semibold hover:bg-leaf/30 flex items-center justify-center gap-1.5">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span data-i18n="refresh">Refresh</span>
+      </button>
+      <button type="button" id="openHealthBtn" class="rounded-lg border border-olive/15 bg-sand px-3 py-2 text-xs font-semibold hover:bg-leaf/30 flex items-center justify-center gap-1.5">
+        <i data-lucide="activity" class="w-3.5 h-3.5"></i><span data-i18n="health">DS2 health</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        subtitle: 'UTH / CROWN · Greek pilot',
+        actions: 'Actions',
+        kpiFields: 'Fields', kpiYield: 'Yield', kpiWater: 'Water', kpiSaveM3: 'Save m³', kpiSaveEur: 'Save €',
+        copilot: 'Copilot', analytics: 'Analytics', simulator: 'Simulator',
+        chatPlaceholder: 'Ask in English…',
+        send: 'Send', close: 'Close',
+        cutIrrigation: 'Cut irrigation', copy: 'Copy', copied: 'Copied!', copyFail: 'Failed',
+        simWater: 'Water', simYield: 'Yield Δ',
+        tabCopilot: 'Copilot', tabAnalytics: 'Analytics', tabSimulator: 'Simulator',
+        quickActions: 'Quick actions', quickActionsSub: 'Demo prompts in English',
+        refresh: 'Refresh', health: 'DS2 health',
+        all: 'All', thinking: '_Thinking…_',
+        welcome: '**AgroDS2** ready. Switch to **ΕΛ** for Greek UI, or ask in English / Ελληνικά — I reply in your language.',
+        status: { live: 'DS2 Live', partial: 'DS2 Partial', fixture: 'Fixtures', down: 'DS2 Offline' },
+        chartYield: 'Yield kg/str', chartIrr: 'm³/str', chartMoisture: 'Moisture', chartRain: 'Rain mm',
+        healthTitle: 'DS2 health', healthFail: 'Health check failed',
+        simCopy: (s, fmt) =>
+          `In this simulator, if we set the irrigation reduction at ${s.reduction_pct}% ` +
+          `and the pumping cost is ${Number(s.water_cost_eur_per_m3).toFixed(2)}€/m³, ` +
+          `then we save ${fmt(s.water_saved_m3, 1)} m³ of water (€${fmt(s.eur_saved, 2)}), ` +
+          `with an estimated yield impact of ${fmt(s.estimated_yield_impact_pct, 1)}%.`,
+      },
+      el: {
+        subtitle: 'UTH / CROWN · Ελληνικό πιλοτικό',
+        actions: 'Ενέργειες',
+        kpiFields: 'Χωράφια', kpiYield: 'Απόδοση', kpiWater: 'Νερό', kpiSaveM3: 'Εξοικ. m³', kpiSaveEur: 'Εξοικ. €',
+        copilot: 'Βοηθός', analytics: 'Αναλύσεις', simulator: 'Προσομοίωση',
+        chatPlaceholder: 'Ρωτήστε στα Ελληνικά…',
+        send: 'Αποστολή', close: 'Κλείσιμο',
+        cutIrrigation: 'Μείωση άρδευσης', copy: 'Αντιγραφή', copied: 'Αντιγράφηκε!', copyFail: 'Αποτυχία',
+        simWater: 'Νερό', simYield: 'Απόδοση Δ',
+        tabCopilot: 'Βοηθός', tabAnalytics: 'Αναλύσεις', tabSimulator: 'Προσομ.',
+        quickActions: 'Γρήγορες ενέργειες', quickActionsSub: 'Έτοιμες ερωτήσεις στα Ελληνικά',
+        refresh: 'Ανανέωση', health: 'Κατάσταση DS2',
+        all: 'Όλα', thinking: '_Σκέφτομαι…_',
+        welcome: 'Ο **AgroDS2** είναι έτοιμος. Αλλάξτε σε **EN** για Αγγλικά, ή γράψτε στα Ελληνικά / English — απαντώ στη γλώσσα σας.',
+        status: { live: 'DS2 Ζωντανό', partial: 'DS2 Μερικό', fixture: 'Δείγματα', down: 'DS2 Εκτός' },
+        chartYield: 'Απόδοση kg/στρ', chartIrr: 'm³/στρ', chartMoisture: 'Υγρασία', chartRain: 'Βροχή mm',
+        healthTitle: 'Κατάσταση DS2', healthFail: 'Αποτυχία ελέγχου',
+        simCopy: (s, fmt) =>
+          `Σε αυτόν τον προσομοιωτή, αν θέσουμε μείωση άρδευσης ${s.reduction_pct}% ` +
+          `και κόστος άντλησης ${Number(s.water_cost_eur_per_m3).toFixed(2)}€/m³, ` +
+          `εξοικονομούμε ${fmt(s.water_saved_m3, 1)} m³ νερού (€${fmt(s.eur_saved, 2)}), ` +
+          `με εκτιμώμενη επίπτωση απόδοσης ${fmt(s.estimated_yield_impact_pct, 1)}%.`,
+      },
+    };
+
+    const PROMPTS = {
+      en: [
+        { key: 'q0', short: 'Lowest WUE', text: 'Which fields have the lowest water use efficiency?' },
+        { key: 'q1', short: 'Olive yield', text: 'Explain average olive yield in kg/stremma and tons/ha.' },
+        { key: 'q2', short: 'Over-irrigation', text: 'Where are we over-irrigating before rain?' },
+        { key: 'q3', short: 'Save 20%', text: 'If we cut irrigation by 20%, how much € do we save?' },
+      ],
+      el: [
+        { key: 'q0', short: 'Χαμηλή WUE', text: 'Ποια χωράφια έχουν τη χαμηλότερη αποδοτικότητα νερού;' },
+        { key: 'q1', short: 'Απόδοση ελιάς', text: 'Εξήγησε τη μέση απόδοση ελιάς σε kg/στρέμμα και τόνους/ha.' },
+        { key: 'q2', short: 'Υπερ-άρδευση', text: 'Πού υπερ-αρδεύουμε πριν τη βροχή;' },
+        { key: 'q3', short: 'Εξοικονόμηση 20%', text: 'Αν μειώσουμε την άρδευση κατά 20%, πόσα € εξοικονομούμε;' },
+      ],
+    };
+
+    let lang = localStorage.getItem('agrods2_lang') || 'en';
+    if (!['en', 'el'].includes(lang)) lang = 'en';
+
+    const chatLog = document.getElementById('chatLog');
+    const chatHistory = [];
+    let yieldIrrChart, sensorChart;
+    let selectedField = null;
+    let selectedYear = null;
+    let fieldsCache = [];
+    let yearsCache = [];
+    let simBase = { current_water_m3: 0, current_wue_kg_per_m3: null, assumptions: '' };
+    let lastSimResult = null;
+    let lastHealth = null;
+
+    const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+
+    function fmt(n, digits = 1) {
+      if (n === null || n === undefined || Number.isNaN(n)) return '—';
+      return Number(n).toLocaleString(lang === 'el' ? 'el-GR' : 'en-GB', { maximumFractionDigits: digits });
+    }
+
+    function applyI18n() {
+      document.documentElement.lang = lang === 'el' ? 'el' : 'en';
+      document.title = lang === 'el' ? 'AgroDS2 — Γεωργία Ακριβείας' : 'AgroDS2 — Precision Agriculture';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+        el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+      });
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+      if (lastHealth) setStatus(lastHealth);
+      renderQuickPills();
+      renderActions();
+      rebuildSelectors();
+      updateChartLabels();
+      const copyBtn = document.getElementById('simBtn');
+      if (copyBtn && !['Copied!', 'Failed', 'Αντιγράφηκε!', 'Αποτυχία'].includes(copyBtn.textContent)) {
+        copyBtn.textContent = t('copy');
+      }
+      lucide.createIcons();
+    }
+
+    function setStatus(health) {
+      lastHealth = health;
+      const el = document.getElementById('statusBadge');
+      const overall = health?.overall || 'down';
+      const colors = { live: 'bg-emerald-500', partial: 'bg-amber-500', fixture: 'bg-sky-500', down: 'bg-rose-500' };
+      const label = (I18N[lang].status || I18N.en.status)[overall] || overall;
+      el.innerHTML = `<span class="h-2 w-2 rounded-full ${colors[overall] || colors.down} badge-live shrink-0"></span><span class="truncate">${label}</span>`;
+      el.classList.remove('hidden');
+      el.classList.add('inline-flex');
+    }
+
+    function openSheet() {
+      document.getElementById('sheetBackdrop').classList.add('open');
+      document.getElementById('actionSheet').classList.add('open');
+    }
+    function closeSheet() {
+      document.getElementById('sheetBackdrop').classList.remove('open');
+      document.getElementById('actionSheet').classList.remove('open');
+    }
+
+    function setTab(name) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + name)?.classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const on = btn.dataset.tab === name;
+        btn.classList.toggle('text-olive', on);
+        btn.classList.toggle('font-semibold', on);
+        btn.classList.toggle('bg-sand', on);
+        btn.classList.toggle('text-olive/55', !on);
+        btn.classList.toggle('font-medium', !on);
+      });
+      if (name === 'analytics' || window.matchMedia('(min-width: 1024px)').matches) {
+        setTimeout(() => { yieldIrrChart?.resize(); sensorChart?.resize(); }, 60);
+      }
+    }
+
+    function addMessage(role, content, sources = []) {
+      const wrap = document.createElement('div');
+      wrap.className = `max-w-[96%] rounded-xl px-3 py-2 leading-snug ${role === 'user' ? 'msg-user ml-auto' : 'msg-bot'}`;
+      if (role === 'user') wrap.textContent = content;
+      else {
+        wrap.innerHTML = marked.parse(content || '');
+        if (sources?.length) {
+          const src = document.createElement('div');
+          src.className = 'mt-2 flex flex-wrap gap-1';
+          sources.forEach(s => {
+            const b = document.createElement('span');
+            b.className = 'text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-white border border-olive/10 text-olive/70';
+            b.textContent = `${s.dataset || 'ds2'}${s.endpoint ? ' · ' + shortUrl(s.endpoint) : ''}`;
+            src.appendChild(b);
+          });
+          wrap.appendChild(src);
+        }
+      }
+      chatLog.appendChild(wrap);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function shortUrl(u) {
+      try {
+        const x = new URL(u);
+        return x.pathname.length > 22 ? x.pathname.slice(0, 22) + '…' : x.pathname;
+      } catch { return String(u).slice(0, 22); }
+    }
+
+    function renderQuickPills() {
+      const box = document.getElementById('quickPills');
+      box.innerHTML = '';
+      (PROMPTS[lang] || PROMPTS.en).slice(0, 3).forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'text-[10px] px-2 py-1 rounded-md bg-sand border border-olive/10 hover:bg-leaf/30';
+        btn.textContent = p.short;
+        btn.onclick = () => sendChat(p.text);
+        box.appendChild(btn);
+      });
+    }
+
+    function renderActions() {
+      const box = document.getElementById('actionsList');
+      box.innerHTML = '';
+      (PROMPTS[lang] || PROMPTS.en).forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left rounded-lg px-3 py-2.5 hover:bg-sand border border-transparent hover:border-olive/10 transition';
+        btn.innerHTML = `<div class="text-sm font-semibold">${p.short}</div><div class="text-[11px] text-olive/55 mt-0.5 line-clamp-2">${p.text}</div>`;
+        btn.onclick = () => { closeSheet(); setTab('copilot'); sendChat(p.text); };
+        box.appendChild(btn);
+      });
+    }
+
+    async function sendChat(text) {
+      const message = (text || document.getElementById('chatInput').value || '').trim();
+      if (!message) return;
+      document.getElementById('chatInput').value = '';
+      addMessage('user', message);
+      chatHistory.push({ role: 'user', content: message });
+      addMessage('bot', t('thinking'));
+      const thinking = chatLog.lastChild;
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, history: chatHistory.slice(-8), language: lang }),
+        });
+        const data = await res.json();
+        thinking.remove();
+        addMessage('bot', data.reply || data.error || '—', data.sources || []);
+        chatHistory.push({ role: 'assistant', content: data.reply || '' });
+      } catch (err) {
+        thinking.remove();
+        addMessage('bot', `Error: ${err.message}`);
+      }
+    }
+
+    async function loadKpis() {
+      const res = await fetch('/api/kpis');
+      const data = await res.json();
+      document.getElementById('kpiFields').textContent = fmt(data.active_fields, 0);
+      document.getElementById('kpiYield').textContent = data.avg_yield_kg_per_stremma != null
+        ? `${fmt(data.avg_yield_kg_per_stremma, 0)}` : '—';
+      document.getElementById('kpiYieldHa').textContent = data.avg_yield_tons_per_ha != null
+        ? `${fmt(data.avg_yield_tons_per_ha, 1)} t/ha` : 'kg/str';
+      document.getElementById('kpiWater').textContent = data.total_irrigation_m3 != null
+        ? fmt(data.total_irrigation_m3, 0) : '—';
+      document.getElementById('kpiSaveM3').textContent = fmt(data.estimated_water_savings_m3, 0);
+      document.getElementById('kpiSaveEur').textContent = fmt(data.estimated_cost_savings_eur, 0);
+      if (data.health) setStatus(data.health);
+    }
+
+    function rebuildSelectors() {
+      const fieldSelect = document.getElementById('fieldSelect');
+      const yearSelect = document.getElementById('yearSelect');
+      const prevField = fieldSelect.value;
+      const prevYear = yearSelect.value;
+      fieldSelect.innerHTML = `<option value="">${t('all')}</option>`;
+      fieldsCache.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = f.field_id || f.field_uuid;
+        opt.textContent = f.field_uuid || f.field_id;
+        fieldSelect.appendChild(opt);
+      });
+      yearSelect.innerHTML = `<option value="">${t('all')}</option>`;
+      yearsCache.forEach(y => {
+        const opt = document.createElement('option');
+        opt.value = y; opt.textContent = y;
+        yearSelect.appendChild(opt);
+      });
+      if (prevField) fieldSelect.value = prevField;
+      else if (selectedField) fieldSelect.value = selectedField;
+      if (prevYear) yearSelect.value = prevYear;
+      else if (selectedYear != null) yearSelect.value = String(selectedYear);
+    }
+
+    async function loadSelectors() {
+      const [fieldsRes, yearsRes] = await Promise.all([fetch('/api/fields'), fetch('/api/years')]);
+      const fieldsData = await fieldsRes.json();
+      const yearsData = await yearsRes.json();
+      fieldsCache = fieldsData.fields || [];
+      yearsCache = yearsData.years || [];
+      if (fieldsCache.length && !selectedField) {
+        selectedField = fieldsCache[0].field_id || fieldsCache[0].field_uuid;
+      }
+      rebuildSelectors();
+      const fieldSelect = document.getElementById('fieldSelect');
+      const yearSelect = document.getElementById('yearSelect');
+      fieldSelect.onchange = () => { selectedField = fieldSelect.value || null; refreshAnalytics(); runSim(); };
+      yearSelect.onchange = () => { selectedYear = yearSelect.value ? Number(yearSelect.value) : null; refreshAnalytics(); runSim(); };
+    }
+
+    function updateChartLabels() {
+      if (yieldIrrChart) {
+        yieldIrrChart.data.datasets[0].label = t('chartYield');
+        yieldIrrChart.data.datasets[1].label = t('chartIrr');
+        yieldIrrChart.update('none');
+      }
+      if (sensorChart) {
+        sensorChart.data.datasets[0].label = t('chartMoisture');
+        sensorChart.data.datasets[1].label = t('chartRain');
+        sensorChart.update('none');
+      }
+    }
+
+    function ensureCharts() {
+      const compactLegend = { labels: { boxWidth: 8, font: { size: 10 }, padding: 8 } };
+      if (!yieldIrrChart) {
+        yieldIrrChart = new Chart(document.getElementById('yieldIrrChart'), {
+          type: 'bar',
+          data: {
+            labels: [],
+            datasets: [
+              { label: t('chartYield'), data: [], backgroundColor: '#1B4332', yAxisID: 'y' },
+              { label: t('chartIrr'), data: [], type: 'line', borderColor: '#D8A48F', backgroundColor: 'rgba(216,164,143,0.15)', yAxisID: 'y1', tension: 0.3, pointRadius: 2 },
+            ],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: compactLegend },
+            scales: {
+              x: { ticks: { font: { size: 9 } }, grid: { display: false } },
+              y: { position: 'left', ticks: { font: { size: 9 } }, grid: { color: 'rgba(27,67,50,0.06)' } },
+              y1: { position: 'right', ticks: { font: { size: 9 } }, grid: { drawOnChartArea: false } },
+            },
+          },
+        });
+      }
+      if (!sensorChart) {
+        sensorChart = new Chart(document.getElementById('sensorChart'), {
+          type: 'line',
+          data: {
+            labels: [],
+            datasets: [
+              { label: t('chartMoisture'), data: [], borderColor: '#2D6A4F', tension: 0.25, pointRadius: 0 },
+              { label: t('chartRain'), data: [], borderColor: '#40916C', borderDash: [4, 4], tension: 0.25, pointRadius: 0 },
+            ],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: compactLegend },
+            scales: {
+              x: { ticks: { font: { size: 9 }, maxTicksLimit: 6 }, grid: { display: false } },
+              y: { ticks: { font: { size: 9 } }, grid: { color: 'rgba(27,67,50,0.06)' } },
+            },
+          },
+        });
+      }
+    }
+
+    async function refreshAnalytics() {
+      ensureCharts();
+      const qs = new URLSearchParams();
+      if (selectedField) qs.set('field', selectedField);
+      if (selectedYear) qs.set('year', selectedYear);
+      const res = await fetch('/api/analytics?' + qs.toString());
+      const data = await res.json();
+      const s = data.series || {};
+      yieldIrrChart.data.labels = s.years || [];
+      yieldIrrChart.data.datasets[0].data = s.yield_kg_per_stremma || [];
+      yieldIrrChart.data.datasets[1].data = s.irrigation_m3_per_stremma || [];
+      yieldIrrChart.update();
+      const sensors = data.sensors || {};
+      const labels = (sensors.timestamps || []).map(x => (x || '').toString().slice(5, 10));
+      sensorChart.data.labels = labels;
+      sensorChart.data.datasets[0].data = sensors.moisture || [];
+      if (Array.isArray(sensors.rain) && sensors.rain.length === labels.length) {
+        sensorChart.data.datasets[1].data = sensors.rain;
+      } else {
+        const rainMap = Object.fromEntries((sensors.rain_points || []).map(p => [(p.t || '').toString().slice(5, 10), p.v]));
+        sensorChart.data.datasets[1].data = labels.map(l => rainMap[l] ?? null);
+      }
+      sensorChart.update();
+      updateChartLabels();
+    }
+
+    function estimateYieldImpact(reductionPct, wue) {
+      if (reductionPct <= 15 && (wue == null || wue < 2.0)) return 0;
+      if (reductionPct <= 25) return Math.min(8, 2 + (reductionPct - 15) * 0.2);
+      return Math.min(8, 4 + (reductionPct - 25) * 0.16);
+    }
+
+    function computeSimLocal() {
+      const reduction = Number(document.getElementById('redSlider').value);
+      const cost = Number(document.getElementById('costSlider').value);
+      document.getElementById('redLabel').textContent = `${reduction}%`;
+      document.getElementById('costLabel').textContent = cost.toFixed(2);
+      const water = Math.max(0, Number(simBase.current_water_m3) || 0);
+      const wue = simBase.current_wue_kg_per_m3;
+      const waterSaved = Math.round(water * (reduction / 100) * 100) / 100;
+      const eurSaved = Math.round(waterSaved * cost * 100) / 100;
+      const yieldImpact = Math.round(estimateYieldImpact(reduction, wue) * 100) / 100;
+      document.getElementById('simWater').textContent = `${fmt(waterSaved, 1)} m³`;
+      document.getElementById('simEur').textContent = `€${fmt(eurSaved, 2)}`;
+      document.getElementById('simYield').textContent = `${fmt(yieldImpact, 1)}%`;
+      document.getElementById('simNote').textContent = simBase.assumptions || '';
+      lastSimResult = {
+        reduction_pct: reduction,
+        water_cost_eur_per_m3: cost,
+        water_saved_m3: waterSaved,
+        eur_saved: eurSaved,
+        estimated_yield_impact_pct: yieldImpact,
+      };
+      return lastSimResult;
+    }
+
+    async function copySim() {
+      const sim = lastSimResult || computeSimLocal();
+      const text = (I18N[lang].simCopy || I18N.en.simCopy)(sim, fmt);
+      const btn = document.getElementById('simBtn');
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = t('copied');
+        setTimeout(() => { btn.textContent = t('copy'); }, 1400);
+      } catch {
+        btn.textContent = t('copyFail');
+        setTimeout(() => { btn.textContent = t('copy'); }, 1400);
+      }
+    }
+
+    async function runSim() {
+      const reduction = Number(document.getElementById('redSlider').value);
+      const cost = Number(document.getElementById('costSlider').value);
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          field: selectedField,
+          year: selectedYear,
+          reduction_pct: reduction,
+          water_cost_eur_per_m3: cost,
+        }),
+      });
+      const data = await res.json();
+      const sim = data.simulation || {};
+      simBase = {
+        current_water_m3: sim.current_water_m3 ?? 0,
+        current_wue_kg_per_m3: sim.current_wue_kg_per_m3 ?? null,
+        assumptions: sim.assumptions || '',
+      };
+      computeSimLocal();
+    }
+
+    function setLanguage(next) {
+      lang = next;
+      localStorage.setItem('agrods2_lang', lang);
+      applyI18n();
+    }
+
+    document.getElementById('chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendChat(); });
+    document.getElementById('redSlider').addEventListener('input', computeSimLocal);
+    document.getElementById('costSlider').addEventListener('input', computeSimLocal);
+    document.getElementById('simBtn').addEventListener('click', copySim);
+    document.getElementById('actionsBtn').addEventListener('click', openSheet);
+    document.getElementById('closeSheet').addEventListener('click', closeSheet);
+    document.getElementById('sheetBackdrop').addEventListener('click', closeSheet);
+    document.getElementById('refreshDataBtn').addEventListener('click', async () => {
+      closeSheet();
+      await loadKpis();
+      await refreshAnalytics();
+      await runSim();
+    });
+    document.getElementById('openHealthBtn').addEventListener('click', async () => {
+      closeSheet();
+      setTab('copilot');
+      try {
+        const h = await (await fetch('/api/health')).json();
+        setStatus(h);
+        addMessage('bot', `**${t('healthTitle')}:** \`${h.overall}\`\n\n` + Object.entries(h.connectors || {}).map(([k, v]) => `- **${k}**: ${v.status}${v.error ? ` — ${v.error}` : ''}`).join('\n'));
+      } catch (e) {
+        addMessage('bot', `${t('healthFail')}: ${e.message}`);
+      }
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+    document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => setLanguage(btn.dataset.lang)));
+    window.addEventListener('resize', () => { yieldIrrChart?.resize(); sensorChart?.resize(); });
+
+    (async function init() {
+      applyI18n();
+      addMessage('bot', t('welcome'));
+      try {
+        const health = await (await fetch('/api/health')).json();
+        setStatus(health);
+      } catch { setStatus({ overall: 'down' }); }
+      await loadKpis();
+      await loadSelectors();
+      await refreshAnalytics();
+      await runSim();
+      lucide.createIcons();
+      if (window.matchMedia('(max-width: 1023px)').matches) setTab('copilot');
+    })();
+  </script>
+</body>
+</html>

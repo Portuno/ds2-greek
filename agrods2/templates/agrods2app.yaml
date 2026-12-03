@@ -1,0 +1,29 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ .Release.Name }}-agrods2app
+  namespace: {{ .Release.Namespace }}
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/ds2modulebase4
+      version: '1.0.0'
+      sourceRef:
+        kind: GitRepository
+        name: ds2charts
+        namespace: ds2
+      interval: 10m
+  values:
+    module:
+      name: {{ .Release.Name }}
+    app:
+      name: agrods2app
+      port: 8000
+      env: true
+    image:
+      name: agrods2
+      tag: "1.0.0"
+    service:
+      port: 8000
+    {{- toYaml .Values.agrods2app | nindent 4 }}

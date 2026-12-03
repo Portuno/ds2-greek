@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agrods2
+description: AgroDS2 — Greek Precision Agriculture pilot (UTH DigiAgro / CROWN) HelmRelease for DS2 Marketplace CONT
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

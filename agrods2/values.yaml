@@ -1,0 +1,16 @@
+# AgroDS2 CONT module values (single component: agrods2app)
+# Booleans MUST be quoted strings for DS2 CONT ("1"/"0").
+# Fill secrets before Marketplace upload / IDT deploy (do not commit real tokens).
+
+agrods2app:
+  config:
+    YIELD_ENDPOINT_URL: "https://ds2dataplane.idt.digiagro.ds2.agronit.gr/api/public"
+    YIELD_TOKEN: ""
+    IRRIGATION_ENDPOINT_URL: "https://ds2dataplane.idt.digiagro.ds2.agronit.gr/api/public"
+    IRRIGATION_TOKEN: ""
+    SENSORS_ENDPOINT_URL: "https://ds2dataplane.idt.digiagro.ds2.agronit.gr/api/public"
+    SENSORS_TOKEN: ""
+    NAN_BASE_URL: "https://api.nan.builders/v1"
+    NAN_API_KEY: ""
+    NAN_MODEL: "qwen3.8-flash"
+    DS2_FIXTURE_FALLBACK: "1"
